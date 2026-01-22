@@ -59,16 +59,27 @@ func (this *User) SendMsg(msg string) {
 
 // 用户处理消息的业务
 func (this *User) DoMessage(msg string) {
+	if !ValidateMessage(msg) {
+		this.SendMsg("消息格式不正确\n")
+		return
+	}
+
+	msg = SanitizeMessage(msg)
+
 	if msg == "who" {
-		//查询当前用户都有哪些
 		this.server.mapLock.Lock()
 		for _, user := range this.server.OnlineMap {
 			onLineMsg := "[" + user.Addr + "]" + user.Name + ":" + "在线...\n"
 			this.SendMsg(onLineMsg)
 		}
 		this.server.mapLock.Unlock()
-	} else if len(msg) > 7 && msg[:7] == "rename|" { //重命名功能
+	} else if len(msg) > 7 && msg[:7] == "rename|" {
 		newName := strings.Split(msg, "|")[1]
+
+		if !ValidateUsername(newName) {
+			this.SendMsg("用户名格式不正确（3-20位，支持中文、字母、数字、下划线）\n")
+			return
+		}
 
 		_, ok := this.server.OnlineMap[newName]
 		if ok {
@@ -99,16 +110,30 @@ func (this *User) DoMessage(msg string) {
 
 		remoteUser, ok := this.server.OnlineMap[remoteName]
 		if ok {
-			//找到了
 			remoteUser.SendMsg(this.Name + "对您说:" + toMessage + "\n")
 			this.SendMsg("发送成功\n")
+
+			message := &Message{
+				Sender:      this.Name,
+				Receiver:    remoteName,
+				Content:     toMessage,
+				MessageType: "private",
+			}
+			SaveMessage(message)
 		} else {
-			//没找到用户
 			this.SendMsg("找不到该用户\n")
 			return
 		}
 	} else {
 		this.server.BroadCast(this, msg)
+
+		message := &Message{
+			Sender:      this.Name,
+			Receiver:    "",
+			Content:     msg,
+			MessageType: "public",
+		}
+		SaveMessage(message)
 	}
 }
 

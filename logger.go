@@ -11,7 +11,7 @@ var (
 	DebugLogger *log.Logger
 )
 
-func Initlogger() {
+func InitLogger() {
 	//追加模式  如果文件不存在则创建  只写模式
 	file, err := os.OpenFile("app.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {

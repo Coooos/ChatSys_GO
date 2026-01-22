@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"fmt"
 	"io"   //
 	"net"  //网络库
@@ -57,10 +58,17 @@ func (this *Server) BroadCast(user *User, msg string) {
 
 // 处理每个客户端连接，包含心跳检测
 func (this *Server) Handler(conn net.Conn) {
-	LogInfo("新客户端连接: %s", conn.RemoteAddr().String())
+	clientIP := conn.RemoteAddr().String()
+
+	if !rateLimiter.Allow(clientIP) {
+		LogError("IP %s 超过连接限制", clientIP)
+		conn.Close()
+		return
+	}
+
+	LogInfo("新客户端连接: %s", clientIP)
 
 	user := NewUser(conn, this)
-
 	user.Online()
 
 	isLive := make(chan bool)
@@ -83,8 +91,12 @@ func (this *Server) Handler(conn net.Conn) {
 			msg := string(buf[:n-1])
 			LogDebug("收到消息 [%s]: %s", user.Name, msg)
 
-			user.DoMessage(msg)
+			if !messageLimiter.Allow(user.Name) {
+				user.SendMsg("消息发送过快，请稍后再试\n")
+				continue
+			}
 
+			user.DoMessage(msg)
 			isLive <- true
 		}
 	}()
@@ -107,7 +119,20 @@ func (this *Server) Handler(conn net.Conn) {
 }
 
 func (this *Server) Start() {
-	listener, err := net.Listen("tcp", fmt.Sprintf("%s:%d", this.Ip, this.Port))
+	tlsConfig, err := CreateTLSConfig("cert.pem", "key.pem", "")
+	if err != nil {
+		LogError("TLS配置失败: %v", err)
+		return
+	}
+
+	var listener net.Listener
+	if tlsConfig != nil {
+		listener, err = tls.Listen("tcp", fmt.Sprintf("%s:%d", this.Ip, this.Port), tlsConfig)
+		LogInfo("TLS加密已启用")
+	} else {
+		listener, err = net.Listen("tcp", fmt.Sprintf("%s:%d", this.Ip, this.Port))
+	}
+
 	if err != nil {
 		LogError("监听失败: %v", err)
 		return
