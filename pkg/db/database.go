@@ -1,13 +1,22 @@
-package main
+// 使用参数化查询，实现了 SQL 注入防护
+/*
+| 步骤 | 传统拼接 | 参数化查询 |
+|------|--------|----------|
+| 1. 构造 SQL | `"SELECT * FROM t WHERE name = '" + input + "'"` | `"SELECT * FROM t WHERE name = ?"` |
+| 2. 发送给 DB | 整个字符串一次性发送 | 先发送 SQL 模板，再发送参数 |
+| 3. DB 解析 | 把整个字符串当 SQL 代码解析 | 先解析 SQL 结构，再把参数当数据绑定 |
+| 4. 执行 | 恶意输入可能改变逻辑 | 恶意输入只是“值”，不影响逻辑 |
+*/
+package db
 
 import (
 	"database/sql"
 	"fmt"
-
-	//"log"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
+
+	"ChatSys_GO/pkg/logger"
 )
 
 var db *sql.DB
@@ -26,7 +35,7 @@ func InitDB() error {
 		return fmt.Errorf("连接数据库失败: %v", err)
 	}
 
-	LogInfo("数据库连接成功")
+	logger.LogInfo("数据库连接成功")
 
 	err = createTables()
 	if err != nil {
@@ -59,7 +68,7 @@ func createTables() error {
 		return err
 	}
 
-	LogInfo("数据表创建成功")
+	logger.LogInfo("数据表创建成功")
 	return nil
 }
 
@@ -86,7 +95,7 @@ func SaveMessage(msg *Message) error {
 	}
 
 	id, _ := result.LastInsertId()
-	LogDebug("消息已保存到数据库，ID: %d", id)
+	logger.LogDebug("消息已保存到数据库，ID: %d", id)
 
 	return nil
 }
@@ -201,7 +210,7 @@ func CleanOldMessages(days int) error {
 	}
 
 	rowsAffected, _ := result.RowsAffected()
-	LogInfo("清理了 %d 条旧消息", rowsAffected)
+	logger.LogInfo("清理了 %d 条旧消息", rowsAffected)
 
 	return nil
 }
@@ -210,6 +219,6 @@ func CleanOldMessages(days int) error {
 func CloseDB() {
 	if db != nil {
 		db.Close()
-		LogInfo("数据库连接已关闭")
+		logger.LogInfo("数据库连接已关闭")
 	}
 }

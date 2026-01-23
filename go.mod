@@ -1,4 +1,4 @@
-module IMIsystem
+module ChatSys_GO
 
 go 1.25.1
 

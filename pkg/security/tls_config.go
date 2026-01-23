@@ -1,5 +1,5 @@
 // TLS加密配置
-package main
+package security
 
 import (
 	"crypto/tls"
@@ -10,9 +10,9 @@ import (
 
 // TLS配置
 type TLSConfig struct {
-	CertFile string
-	KeyFile  string
-	CAFile   string
+	CertFile string //
+	KeyFile  string //
+	CAFile   string //
 }
 
 // 创建TLS配置

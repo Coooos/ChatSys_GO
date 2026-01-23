@@ -1,6 +1,10 @@
-package main
+package user
 
 import (
+	"ChatSys_GO/internal/server"
+	"ChatSys_GO/pkg/db"
+	"ChatSys_GO/pkg/logger"
+	"ChatSys_GO/pkg/security"
 	"net"
 	"strings"
 )
@@ -36,7 +40,7 @@ func (this *User) Online() {
 	this.server.OnlineMap[this.Name] = this
 	this.server.mapLock.Unlock()
 
-	LogInfo("用户上线: %s (当前在线: %d)", this.Name, len(this.server.OnlineMap))
+	logger.LogInfo("用户上线: %s (当前在线: %d)", this.Name, len(this.server.OnlineMap))
 
 	this.server.BroadCast(this, "已上线")
 }
@@ -46,7 +50,7 @@ func (this *User) Offline() {
 	delete(this.server.OnlineMap, this.Name)
 	this.server.mapLock.Unlock()
 
-	LogInfo("用户下线: %s (当前在线: %d)", this.Name, len(this.server.OnlineMap))
+	logger.LogInfo("用户下线: %s (当前在线: %d)", this.Name, len(this.server.OnlineMap))
 
 	//将用户下线消息加进行广播
 	this.server.BroadCast(this, "下线")
@@ -59,12 +63,12 @@ func (this *User) SendMsg(msg string) {
 
 // 用户处理消息的业务
 func (this *User) DoMessage(msg string) {
-	if !ValidateMessage(msg) {
+	if !security.ValidateMessage(msg) {
 		this.SendMsg("消息格式不正确\n")
 		return
 	}
 
-	msg = SanitizeMessage(msg)
+	msg = security.SanitizeMessage(msg)
 
 	if msg == "who" {
 		this.server.mapLock.Lock()
@@ -76,7 +80,7 @@ func (this *User) DoMessage(msg string) {
 	} else if len(msg) > 7 && msg[:7] == "rename|" {
 		newName := strings.Split(msg, "|")[1]
 
-		if !ValidateUsername(newName) {
+		if !security.ValidateUsername(newName) {
 			this.SendMsg("用户名格式不正确（3-20位，支持中文、字母、数字、下划线）\n")
 			return
 		}
@@ -113,13 +117,13 @@ func (this *User) DoMessage(msg string) {
 			remoteUser.SendMsg(this.Name + "对您说:" + toMessage + "\n")
 			this.SendMsg("发送成功\n")
 
-			message := &Message{
+			message := &db.Message{
 				Sender:      this.Name,
 				Receiver:    remoteName,
 				Content:     toMessage,
 				MessageType: "private",
 			}
-			SaveMessage(message)
+			db.SaveMessage(message)
 		} else {
 			this.SendMsg("找不到该用户\n")
 			return
@@ -127,13 +131,13 @@ func (this *User) DoMessage(msg string) {
 	} else {
 		this.server.BroadCast(this, msg)
 
-		message := &Message{
+		message := &db.Message{
 			Sender:      this.Name,
 			Receiver:    "",
 			Content:     msg,
 			MessageType: "public",
 		}
-		SaveMessage(message)
+		db.SaveMessage(message)
 	}
 }
 
